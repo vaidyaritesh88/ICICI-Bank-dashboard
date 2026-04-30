@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICICI Bank - Financial Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<style>
+:root {
+  --bg: #f8f9fa;
+  --card: #ffffff;
+  --border: #e2e8f0;
+  --text: #1a202c;
+  --text-muted: #64748b;
+  --accent: #B3282D;
+  --accent-light: #fdecec;
+  --actual: #B3282D;
+  --estimate: #e6a5a7;
+  --positive: #16a34a;
+  --negative: #dc2626;
+  --grid: #f1f5f9;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: 'Segoe UI', -apple-system, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+
+/* Header */
+.header { background: var(--card); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; box-shadow: var(--shadow); }
+.header h1 { font-size:18px; font-weight:700; color:var(--accent); }
+.header h1 span { color: var(--text-muted); font-weight:400; font-size:14px; margin-left:8px; }
+.tab-group { display:flex; gap:2px; background:var(--grid); border-radius:6px; padding:2px; }
+.tab { padding:6px 16px; border-radius:5px; cursor:pointer; font-size:13px; font-weight:500; color:var(--text-muted); border:none; background:transparent; transition:all 0.15s; }
+.tab.active { background:var(--card); color:var(--accent); box-shadow:var(--shadow); }
+.tab:hover:not(.active) { color:var(--text); }
+
+/* Layout */
+.container { max-width:1400px; margin:0 auto; padding:16px; }
+.section { margin-bottom:20px; }
+.section-title { font-size:14px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; padding-left:4px; }
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+.grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+
+/* Cards */
+.card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; box-shadow:var(--shadow); }
+.card-title { font-size:12px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.3px; margin-bottom:8px; }
+.chart-container { position:relative; width:100%; }
+.chart-container canvas { width:100% !important; }
+
+/* KPI Cards */
+.kpi { text-align:center; padding:12px; }
+.kpi-value { font-size:22px; font-weight:700; color:var(--accent); }
+.kpi-label { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.kpi-delta { font-size:11px; font-weight:500; margin-top:4px; }
+.kpi-delta.up { color:var(--positive); }
+.kpi-delta.down { color:var(--negative); }
+
+/* DuPont Tree */
+.dupont { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 0; }
+.dupont-row { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; }
+.dupont-node { text-align:center; padding:8px 14px; border-radius:6px; border:1px solid var(--border); background:var(--card); min-width:90px; }
+.dupont-node.highlight { background:var(--accent-light); border-color:var(--accent); }
+.dupont-node .val { font-size:16px; font-weight:700; color:var(--accent); }
+.dupont-node .lbl { font-size:10px; color:var(--text-muted); text-transform:uppercase; }
+.dupont-op { font-size:14px; font-weight:700; color:var(--text-muted); }
+.dupont-arrow { color:var(--text-muted); font-size:18px; }
+
+/* Legend */
+.legend { display:flex; gap:16px; align-items:center; justify-content:flex-end; margin-bottom:8px; }
+.legend-item { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--text-muted); }
+.legend-dot { width:10px; height:10px; border-radius:2px; }
+
+/* View panel */
+.view-panel { display:none; }
+.view-panel.active { display:block; }
+
+/* DuPont Table */
+.dupont-table-wrap { overflow-x:auto; margin-top:8px; }
+.dupont-table { width:100%; border-collapse:collapse; font-size:11px; white-space:nowrap; }
+.dupont-table th, .dupont-table td { padding:5px 8px; text-align:right; border-bottom:1px solid var(--grid); }
+.dupont-table th { font-weight:600; color:var(--text-muted); text-transform:uppercase; font-size:10px; letter-spacing:0.3px; position:sticky; top:0; background:var(--card); }
+.dupont-table th:first-child, .dupont-table td:first-child { text-align:left; font-weight:500; position:sticky; left:0; background:var(--card); z-index:1; min-width:120px; }
+.dupont-table th:first-child { z-index:2; }
+.dupont-table td { font-variant-numeric:tabular-nums; }
+.dupont-table tr.row-highlight td { font-weight:700; color:var(--accent); background:#fdf5f5; }
+.dupont-table tr.row-separator td { border-bottom:2px solid var(--border); }
+.dupont-table tr.row-subtotal td { font-weight:700; }
+.dupont-table .est { color:var(--estimate); }
+.dupont-table tr:hover td { background:#f1f5f9; }
+.dupont-table tr.row-highlight:hover td { background:#fae1e1; }
+.dupont-table td.indent { padding-left:20px; font-weight:400; }
+.dupont-table th.merger { background:#fff7ed; color:#c2410c; }
+.dupont-table td.merger { background:#fff7ed; }
+
+/* Responsive */
+@media (max-width:1024px) {
+  .grid-2, .grid-3 { grid-template-columns:1fr; }
+  .grid-4 { grid-template-columns:1fr 1fr; }
+}
+.section-note { font-size:10px; color:var(--text-muted); margin-top:4px; padding-left:4px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>ICICI Bank <span>Financial Dashboard</span></h1>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--actual)"></div> Actual</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--estimate)"></div> Estimate</div>
+    </div>
+    <div class="tab-group">
+      <button class="tab active" onclick="switchView('annual',event)">Annual</button>
+      <button class="tab" onclick="switchView('quarterly',event)">Quarterly</button>
+      <button class="tab" onclick="switchView('segments',event)">Loan Segments</button>
+      <button class="tab" onclick="switchView('data',event)">Data</button>
+      <button class="tab" onclick="switchView('notes',event)">Notes</button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <!-- ============ ANNUAL VIEW ============ -->
+  <div id="view-annual" class="view-panel active">
+    <div class="section" style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:8px;">
+      <label style="font-size:12px;color:var(--text-muted);margin-right:8px;font-weight:500;">Forecast Scenario:</label>
+      <select id="scenario-select-annual" onchange="onScenarioChange(this.value)" style="padding:5px 10px;border:1px solid var(--border);border-radius:5px;font-size:12px;background:var(--card);color:var(--accent);font-weight:600;cursor:pointer;">
+        <option value="base" selected>Base</option>
+        <option value="upside">Upside</option>
+        <option value="downside">Downside</option>
+      </select>
+    </div>
+    <div class="section"><div class="section-title">1. DuPont Decomposition (% of Avg Assets)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-dupont-a"></div></div>
+    </div>
+    <div class="section"><div class="section-title">2. Key Ratios: Yield, CoF, NIM, Cost/Income, Credit Cost, LDR</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-nim-a"></div></div>
+      <div class="section-note">Yield = Interest Income / Avg IEA | CoF = Interest Expense / Avg IBL | NIM = NII / Avg IEA</div>
+    </div>
+    <div class="section"><div class="section-title">3. Growth & CASA</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-growth-casa-a"></div></div>
+      <div class="grid-2" style="margin-top:12px">
+        <div class="card"><div class="card-title">Loan & Deposit Growth (%)</div><div class="chart-container"><canvas id="ch-loangr-a"></canvas></div></div>
+        <div class="card"><div class="card-title">CASA, CA & SA Growth (%)</div><div class="chart-container"><canvas id="ch-depgr-a"></canvas></div></div>
+      </div>
+      <div class="card" style="margin-top:12px"><div class="card-title">CASA Ratio & LDR (%)</div><div class="chart-container"><canvas id="ch-casa-ldr-a"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ============ QUARTERLY VIEW ============ -->
+  <div id="view-quarterly" class="view-panel">
+    <div class="section"><div class="section-title">1. DuPont Decomposition (% of Avg Assets, Annualized)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-dupont-q"></div></div>
+    </div>
+    <div class="section"><div class="section-title">2. Key Ratios: Yield, CoF, NIM, Cost/Income, Credit Cost, LDR</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-nim-q"></div></div>
+    </div>
+    <div class="section"><div class="section-title">3. Growth & CASA</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-growth-casa-q"></div></div>
+      <div class="grid-2" style="margin-top:12px">
+        <div class="card"><div class="card-title">Loan & Deposit Growth YoY (%)</div><div class="chart-container"><canvas id="ch-loangr-q"></canvas></div></div>
+        <div class="card"><div class="card-title">CASA, CA & SA Growth YoY (%)</div><div class="chart-container"><canvas id="ch-depgr-q"></canvas></div></div>
+      </div>
+      <div class="card" style="margin-top:12px"><div class="card-title">CASA Ratio & LDR (%)</div><div class="chart-container"><canvas id="ch-casa-ldr-q"></canvas></div></div>
+    </div>
+    <div class="section"><div class="section-title">4. QoQ Growth</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-qoq-q"></div></div>
+    </div>
+  </div>
+
+  <!-- ============ SEGMENTS VIEW ============ -->
+  <div id="view-segments" class="view-panel">
+    <div class="section"><div class="section-title">1. Loan Book Breakup (INR Mn)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-loanmix-abs"></div></div>
+      <div class="card" style="margin-top:12px"><div class="card-title">Loan Book YoY Growth (%) &mdash; starts from F1Q22</div><div class="dupont-table-wrap" id="tbl-loanmix-abs-yoy"></div></div>
+      <div class="section-note">Total AUM = Retail + CRB + Corporate. Gross Advances = Total AUM + eHDFCL - IBPC/BRDS. Net Advances (BS item) = Gross Advances - Specific Provisions.</div>
+    </div>
+    <div class="section"><div class="section-title">2. Loan Composition (% of Total AUM)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-loanmix-pct"></div></div>
+      <div class="card" style="margin-top:12px"><div class="chart-container" style="height:350px"><canvas id="ch-loanmix-pct"></canvas></div></div>
+    </div>
+    <div class="section"><div class="section-title">3. Loan Growth by Segment (YoY %)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-loanmix-yoy"></div></div>
+      <div class="card" style="margin-top:12px"><div class="chart-container"><canvas id="ch-loanmix-yoy"></canvas></div></div>
+    </div>
+    <div class="section"><div class="section-title">4. Retail Loan Sub-Segment Composition (% of Total Retail)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-retail-comp"></div></div>
+      <div class="card" style="margin-top:12px"><div class="chart-container" style="height:350px"><canvas id="ch-retail-comp"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ============ DATA VIEW ============ -->
+  <div id="view-data" class="view-panel">
+    <div class="section">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="section-title" style="margin-bottom:0">Scenario</div>
+        <select id="scenario-select" onchange="onScenarioChange(this.value)" style="padding:6px 12px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:var(--card);color:var(--accent);font-weight:600;cursor:pointer;">
+          <option value="base" selected>Base</option>
+          <option value="upside">Upside</option>
+          <option value="downside">Downside</option>
+        </select>
+      </div>
+    </div>
+    <div class="section"><div class="section-title">Annual P&L (INR Mn)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-pl-annual"></div></div>
+    </div>
+    <div class="section"><div class="section-title">Annual Balance Sheet (INR Mn)</div>
+      <div style="display:flex;gap:16px;align-items:flex-start;">
+        <div class="card" style="flex:1;min-width:0;"><div class="dupont-table-wrap" id="tbl-bs-annual"></div></div>
+        <div class="card" style="flex:0 0 auto;min-width:220px;"><div class="card-title">CAGR Summary (Base: FY26)</div><div class="dupont-table-wrap" id="tbl-cagr-summary"></div></div>
+      </div>
+    </div>
+    <div class="section"><div class="section-title">Quarterly P&L (INR Mn)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-pl-quarterly"></div></div>
+    </div>
+    <div class="section"><div class="section-title">Quarterly Balance Sheet (INR Mn)</div>
+      <div class="card"><div class="dupont-table-wrap" id="tbl-bs-quarterly"></div></div>
+    </div>
+  </div>
+
+  <!-- ============ NOTES & SOURCES VIEW ============ -->
+  <div id="view-notes" class="view-panel">
+    <div class="section"><div class="section-title">Notes & Sources</div>
+      <div class="card" style="padding:20px;line-height:1.7;">
+        <h3 style="margin-bottom:8px;font-size:14px;color:var(--accent);">Data Sources</h3>
+        <ul style="margin-left:20px;font-size:12px;">
+          <li><b>Model</b>: <code>20260423_ICICI Bank_Model.xlsm</code></li>
+          <li><b>ICICI Bank historicals (FY98-FY26 annual, through 4QFY26 quarterly)</b>: Company filings.</li>
+          <li><b>Forecast periods (FY27e-FY30e)</b>: Analyst estimates from the model.</li>
+          <li><b>Scenario selector</b>: Grid!S2 in the model (1=Base, 2=Upside, 3=Downside). Currently set to 3 (Downside). To switch, change the selector in Excel, close the file, and re-run <code>rebuild.py</code>.</li>
+        </ul>
+
+        <h3 style="margin:16px 0 8px 0;font-size:14px;color:var(--accent);">Data Notes</h3>
+        <ul style="margin-left:20px;font-size:12px;">
+          <li>RoAA / RoAE for FY19 look unusually low (~0.4% / ~3%) &mdash; historically accurate (ICICI corporate NPA crisis year), not a data error.</li>
+          <li>Quarterly RoAA dips across FY17-FY19 reflect the same corporate asset-quality cycle.</li>
+          <li>CASA Ratio and LDR computed from BS absolutes rather than the Ratios sheet to avoid junk values in very early years.</li>
+          <li>Total Provisions is the sum of four IS rows (loans/NPAs + standard assets + other + investment depreciation).</li>
+          <li>Equity on BS = Net Worth (excludes preference capital).</li>
+        </ul>
+
+        <h3 style="margin:16px 0 8px 0;font-size:14px;color:var(--accent);">Definitions</h3>
+        <ul style="margin-left:20px;font-size:12px;">
+          <li><b>Yield on Funds</b> = Interest Income / Avg Interest Earning Assets</li>
+          <li><b>Cost of Funds</b> = Interest Expense / Avg Interest Bearing Liabilities</li>
+          <li><b>NIM</b> = Net Interest Income / Avg Interest Earning Assets</li>
+          <li><b>LDR</b> = Net Advances / Total Deposits</li>
+          <li><b>CASA Ratio</b> = (Current Account + Savings Account) / Total Deposits</li>
+          <li><b>Total Advances (Loan Mix)</b> = Retail + Rural + Business Banking + Domestic Corporate + Overseas</li>
+          <li><b>Retail</b>: Mortgage + Vehicle + Personal + Credit Cards + Other retail</li>
+          <li><b>Business Banking / SME</b>: ICICI's SME and business banking customer segment</li>
+          <li><b>BRDS / IBPC</b>: Inter-Bank Participation Certificates (netted off gross-of-IBPC view)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  </div>
+
+<script src="data_data.js"></script>
+<script>
+// ---- CONFIG ----
+const ACT_A = 'FY26', ACT_Q = '4Q26';
+const MRG_A = []; // ICICI: no merger
+const MRG_Q_DUPONT = []; // ICICI: no merger
+const MRG_Q_GROWTH = []; // ICICI: no merger
+const MRG_Q_SEG = []; // ICICI: no merger
+const C = {red:'#B3282D',lr:'#e6a5a7',blue:'#1e40af',red:'#dc2626',green:'#16a34a',orange:'#ea580c',purple:'#7c3aed',teal:'#0d9488',pink:'#db2777',amber:'#d97706',slate:'#475569',indigo:'#4f46e5',emerald:'#059669',rose:'#e11d48',cyan:'#0891b2',lime:'#65a30d',sky:'#0284c7'};
+const SC = [C.red,C.orange,C.teal,C.purple,C.pink,C.amber,C.emerald,C.rose,C.cyan,C.lime,C.sky,C.indigo,C.slate];
+
+Chart.defaults.font.family = "'Segoe UI',sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#64748b';
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.pointStyleWidth = 8;
+Chart.defaults.plugins.legend.labels.boxHeight = 6;
+Chart.defaults.elements.point.radius = 2;
+Chart.defaults.elements.line.tension = 0.3;
+Chart.defaults.elements.line.borderWidth = 2;
+Chart.register(ChartDataLabels);
+Chart.defaults.plugins.datalabels = {display:false};
+
+const CI = {}; // chart instances
+
+function isEst(l, cut) {
+  if (cut === ACT_A) return parseInt(l.replace('FY','')) > 26;
+  const yr=parseInt(l.slice(-2)), qn=parseInt(l[0]);
+  return yr>26;
+}
+function bg(labels,cut,bc,ec) { return labels.map(l=>isEst(l,cut)?ec:bc); }
+function gv(m,keys) { return keys.map(k=>m[k]!=null?m[k]*100:null); }
+function gr(m,keys) { return keys.map(k=>m[k]!=null?m[k]:null); }
+
+// ---- TABLE BUILDER ----
+function buildTable(id, rows, labels, cut, mergerLabels) {
+  const mSet = new Set(mergerLabels || []);
+  let h='<table class="dupont-table"><thead><tr><th></th>';
+  labels.forEach(l => {
+    const cls = [isEst(l,cut)?'est':'', mSet.has(l)?'merger':''].filter(Boolean).join(' ');
+    h+=`<th class="${cls}">${l}</th>`;
+  });
+  h+='</tr></thead><tbody>';
+  rows.forEach(r => {
+    const isIndent = r.label.startsWith('  ');
+    const lbl = isIndent ? r.label.trim() : r.label;
+    h+=`<tr class="${r.cls||''}"><td class="${isIndent?'indent':''}">${lbl}</td>`;
+    labels.forEach(l => {
+      let v = r.data[l]; if(v!=null && r.abs) v=Math.abs(v);
+      const cls = [isEst(l,cut)?'est':'', mSet.has(l)?'merger':''].filter(Boolean).join(' ');
+      let s='-';
+      if(v!=null) {
+        if(r.fmtX) s=v.toFixed(1)+'x';
+        else if(r.fmtAbs) s=Math.round(v).toLocaleString();
+        else if(r.fmtBps) s=(v*10000).toFixed(0);
+        else if(r.fmtNum) s=v.toFixed(1);
+        else s=(v*100).toFixed(r.dec!=null?r.dec:2)+'%';
+      }
+      h+=`<td class="${cls}">${s}</td>`;
+    });
+    h+='</tr>';
+  });
+  h+='</tbody></table>';
+  document.getElementById(id).innerHTML = h;
+}
+
+// ---- CHART BUILDER ----
+function mkChart(id, labels, datasets, opts={}) {
+  const ctx=document.getElementById(id); if(!ctx) return;
+  if(CI[id]) CI[id].destroy();
+  CI[id]=new Chart(ctx,{type:'bar',data:{labels,datasets},options:{
+    responsive:true,maintainAspectRatio:true,aspectRatio:opts.ar||2.2,
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:{position:'top',labels:{padding:8}},tooltip:{callbacks:{label:c=>{const v=c.parsed.y;if(v==null)return'';return c.dataset.label+': '+v.toFixed(1)+(opts.suf||'%');}}},datalabels:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{maxRotation:45,font:{size:9}}},
+      y:{grid:{color:'#f1f5f9'},ticks:{callback:v=>v.toFixed(1)+(opts.suf||'%')}, ...(opts.yMin!=null?{min:opts.yMin}:{}), ...(opts.yMax!=null?{max:opts.yMax}:{})},
+      ...(opts.y1?{y1:{position:'right',grid:{display:false},ticks:{callback:v=>v.toFixed(1)+(opts.y1s||'%')}}}:{})
+    }
+  }});
+}
+function mkStacked(id, labels, datasets, opts={}) {
+  const ctx=document.getElementById(id); if(!ctx) return;
+  if(CI[id]) CI[id].destroy();
+  CI[id]=new Chart(ctx,{type:'bar',data:{labels,datasets},options:{
+    responsive:true,maintainAspectRatio:true,aspectRatio:opts.ar||2,
+    plugins:{legend:{position:'top',labels:{padding:6,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+(opts.abs?Math.round(c.parsed.y).toLocaleString():c.parsed.y.toFixed(1)+'%')}},datalabels:{display:false}},
+    scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:45,font:{size:9}}},y:{stacked:true,grid:{color:'#f1f5f9'},ticks:{callback:v=>opts.abs?(v/1000000).toFixed(1)+'Mn':v.toFixed(0)+'%'}}}
+  }});
+}
+
+// ---- VIEW SWITCH ----
+function switchView(v,e) {
+  document.querySelectorAll('.view-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  if(e)e.target.classList.add('active');
+  window.scrollTo(0,0);
+  if(v==='quarterly'&&!CI['ch-loangr-q']) renderQ();
+  if(v==='segments'&&!CI['ch-loanmix-stack']) renderSeg();
+  if(v==='data'&&!document.querySelector('#tbl-pl-annual table')) renderData();
+}
+
+// ============ ANNUAL ============
+function renderA() {
+  const A=DATA.annual.metrics, L=Object.keys(A.RoAE), SG=DATA.annual.segGrowth, SC2=DATA.annual.segComp;
+
+  // 1. DuPont
+  buildTable('tbl-dupont-a',[
+    {label:'Interest Income',data:A.IntIncome_pct},
+    {label:'Interest Expense',data:A.IntExp_pct,abs:true},
+    {label:'Net Interest Income',data:A.NII_pct,cls:'row-subtotal row-separator'},
+    {label:'Other Income',data:A.OtherInc_pct},
+    {label:'Total Revenue',data:A.TotalRev_pct,cls:'row-subtotal row-separator'},
+    {label:'Operating Expenses',data:A.Opex_pct,abs:true},
+    {label:'Pre-Provision Profit',data:A.PPOP_pct,cls:'row-subtotal row-separator'},
+    {label:'Provisions',data:A.Prov_pct,abs:true},
+    {label:'PBT',data:A.PBT_pct,cls:'row-subtotal'},
+    {label:'Tax',data:A.Tax_pct,abs:true},
+    {label:'RoAA',data:A.RoAA,cls:'row-highlight row-separator'},
+    {label:'Leverage (x)',data:A.leverage,fmtX:true},
+    {label:'RoAE',data:A.RoAE,cls:'row-highlight'},
+  ], L, ACT_A, MRG_A);
+
+  // 2. Key Ratios (Yield, CoF, NIM, C/I, CC, LDR)
+  buildTable('tbl-nim-a',[
+    {label:'Yield on Funds',data:A.Yield,cls:''},
+    {label:'Cost of Funds',data:A.COF},
+    {label:'Spreads',data:A.Spreads},
+    {label:'NIM',data:A.NIM,cls:'row-highlight row-separator'},
+    {label:'Cost / Income',data:A.CostIncome,dec:1},
+    {label:'Credit Cost (SP)',data:A.CreditCost_SP,cls:'row-separator'},
+    {label:'GNPA',data:A.GNPA},
+    {label:'NNPA',data:A.NNPA,cls:'row-separator'},
+    {label:'LDR',data:A.LDR,dec:1,cls:'row-highlight'},
+  ], L, ACT_A, MRG_A);
+
+  // 3. Growth & CASA - combined table
+  buildTable('tbl-growth-casa-a',[
+    {label:'Loan Growth YoY',data:A.Loan_growth,dec:1,cls:'row-highlight'},
+    {label:'Deposit Growth YoY',data:A.Deposit_growth,dec:1,cls:'row-separator'},
+    {label:'CASA Growth YoY',data:A.CASA_Growth,dec:1,cls:'row-highlight'},
+    {label:'  CA Growth YoY',data:A.CA_Growth,dec:1},
+    {label:'  SA Growth YoY',data:A.SA_Growth,dec:1,cls:'row-separator'},
+    {label:'CASA Ratio',data:A.CASA_Ratio,dec:1,cls:'row-highlight'},
+    {label:'  CA Ratio',data:A.CA_Ratio,dec:1},
+    {label:'  SA Ratio',data:A.SA_Ratio,dec:1},
+  ], L, ACT_A, MRG_A);
+
+  // Charts for section 3
+  mkChart('ch-loangr-a',L,[
+    {label:'Loan Growth',type:'bar',data:gv(A.Loan_growth,L),backgroundColor:bg(L,ACT_A,C.red,C.lr),borderRadius:3,order:2},
+    {label:'Deposit Growth',type:'line',data:gv(A.Deposit_growth,L),borderColor:C.teal},
+  ]);
+  mkChart('ch-depgr-a',L,[
+    {label:'CASA',type:'bar',data:gv(A.CASA_Growth,L),backgroundColor:bg(L,ACT_A,C.red,C.lr),borderRadius:3,order:2},
+    {label:'CA',type:'line',data:gv(A.CA_Growth,L),borderColor:C.teal},
+    {label:'SA',type:'line',data:gv(A.SA_Growth,L),borderColor:C.orange},
+  ]);
+  mkChart('ch-casa-ldr-a',L,[
+    {label:'CASA',type:'line',data:gv(A.CASA_Ratio,L),borderColor:C.red,borderWidth:3},
+    {label:'CA',type:'line',data:gv(A.CA_Ratio,L),borderColor:C.teal},
+    {label:'SA',type:'line',data:gv(A.SA_Ratio,L),borderColor:C.orange},
+    {label:'LDR',type:'bar',data:gv(A.LDR,L),backgroundColor:bg(L,ACT_A,'rgba(179,40,45,0.15)','rgba(230,165,167,0.15)'),borderRadius:3,order:2},
+  ]);
+}
+
+// ============ QUARTERLY ============
+function renderQ() {
+  const Q=DATA.quarterly.metrics, L=Object.keys(Q.RoAE), QLG=DATA.quarterly.loanGrowthQoQ;
+
+  // 1. DuPont
+  buildTable('tbl-dupont-q',[
+    {label:'Interest Income',data:Q.IntIncome_pct},
+    {label:'Interest Expense',data:Q.IntExp_pct,abs:true},
+    {label:'NII',data:Q.NII_pct,cls:'row-subtotal row-separator'},
+    {label:'Other Income',data:Q.OtherInc_pct},
+    {label:'Total Revenue',data:Q.TotalRev_pct,cls:'row-subtotal row-separator'},
+    {label:'Opex',data:Q.Opex_pct,abs:true},
+    {label:'PPOP',data:Q.PPOP_pct,cls:'row-subtotal row-separator'},
+    {label:'Provisions',data:Q.Prov_pct,abs:true},
+    {label:'PBT',data:Q.PBT_pct,cls:'row-subtotal'},
+    {label:'Tax',data:Q.Tax_pct,abs:true},
+    {label:'RoAA',data:Q.RoAA,cls:'row-highlight row-separator'},
+    {label:'Leverage (x)',data:Q.leverage,fmtX:true},
+    {label:'RoAE',data:Q.RoAE,cls:'row-highlight'},
+  ], L, ACT_Q, MRG_Q_DUPONT);
+
+  // 2. Key Ratios (Yield, CoF, NIM, C/I, CC, LDR)
+  buildTable('tbl-nim-q',[
+    {label:'Yield',data:Q.Yield},
+    {label:'CoF',data:Q.COF},
+    {label:'Spreads',data:Q.Spreads},
+    {label:'NIM',data:Q.NIM,cls:'row-highlight row-separator'},
+    {label:'Cost/Income',data:Q.CostIncome,dec:1},
+    {label:'Credit Cost',data:Q.CreditCost,cls:'row-separator'},
+    {label:'GNPA',data:Q.GNPA},
+    {label:'NNPA',data:Q.NNPA,cls:'row-separator'},
+    {label:'LDR',data:Q.LDR,dec:1,cls:'row-highlight'},
+  ], L, ACT_Q, MRG_Q_DUPONT);
+
+  // 3. Growth & CASA - combined table (YoY)
+  // Compute YoY for loans and deposits (4-quarter lookback)
+  const loanYoY = {}, depYoY = {};
+  for (let i = 4; i < L.length; i++) {
+    const lc = (Q.Loan_growth_QoQ||{}), dc = (Q.Deposit_growth_QoQ||{});
+    // Use absolute data for YoY
+    const qa = DATA.quarterly.absolute || {};
+    const lCurr = (qa.NetAdvances||{})[L[i]], lPrev = (qa.NetAdvances||{})[L[i-4]];
+    if (lCurr && lPrev && lPrev > 0) loanYoY[L[i]] = (lCurr - lPrev) / lPrev;
+    const dCurr = (qa.Deposits||{})[L[i]], dPrev = (qa.Deposits||{})[L[i-4]];
+    if (dCurr && dPrev && dPrev > 0) depYoY[L[i]] = (dCurr - dPrev) / dPrev;
+  }
+
+  buildTable('tbl-growth-casa-q',[
+    {label:'Loan Growth YoY',data:loanYoY,dec:1,cls:'row-highlight'},
+    {label:'Deposit Growth YoY',data:depYoY,dec:1,cls:'row-separator'},
+    {label:'CASA Growth YoY',data:Q.CASA_Growth_YoY||{},dec:1,cls:'row-highlight'},
+    {label:'  CA Growth YoY',data:Q.CA_Growth_YoY||{},dec:1},
+    {label:'  SA Growth YoY',data:Q.SA_Growth_YoY||{},dec:1,cls:'row-separator'},
+    {label:'CASA Ratio',data:Q.CASA_Ratio,dec:1,cls:'row-highlight'},
+    {label:'  CA Ratio',data:Q.CA_Ratio,dec:1},
+    {label:'  SA Ratio',data:Q.SA_Ratio,dec:1},
+  ], L, ACT_Q, MRG_Q_GROWTH);
+
+  // Charts for section 3
+  mkChart('ch-loangr-q',L,[
+    {label:'Loan YoY',type:'bar',data:gv(loanYoY,L),backgroundColor:C.red,borderRadius:2,order:2},
+    {label:'Deposit YoY',type:'line',data:gv(depYoY,L),borderColor:C.teal},
+  ]);
+  mkChart('ch-depgr-q',L,[
+    {label:'CASA YoY',type:'bar',data:gv(Q.CASA_Growth_YoY||{},L),backgroundColor:C.red,borderRadius:2,order:2},
+    {label:'CA YoY',type:'line',data:gv(Q.CA_Growth_YoY||{},L),borderColor:C.teal},
+    {label:'SA YoY',type:'line',data:gv(Q.SA_Growth_YoY||{},L),borderColor:C.orange},
+  ]);
+  mkChart('ch-casa-ldr-q',L,[
+    {label:'CASA',type:'line',data:gv(Q.CASA_Ratio,L),borderColor:C.red,borderWidth:3},
+    {label:'CA',type:'line',data:gv(Q.CA_Ratio,L),borderColor:C.teal},
+    {label:'SA',type:'line',data:gv(Q.SA_Ratio,L),borderColor:C.orange},
+    {label:'LDR',type:'bar',data:gv(Q.LDR,L),backgroundColor:'rgba(179,40,45,0.12)',borderRadius:2,order:2},
+  ]);
+
+  // 4. QoQ Growth table (no chart - too volatile)
+  buildTable('tbl-qoq-q',[
+    {label:'Loan Growth QoQ',data:Q.Loan_growth_QoQ||{},dec:1,cls:'row-highlight'},
+    {label:'Deposit Growth QoQ',data:Q.Deposit_growth_QoQ||{},dec:1,cls:'row-separator'},
+    {label:'CASA Growth QoQ',data:(function(){
+      const r={}; const qa=DATA.quarterly.absolute||{}; const L2=Object.keys(qa.CASA||{});
+      for(let i=1;i<L2.length;i++){const c=(qa.CASA||{})[L2[i]],p=(qa.CASA||{})[L2[i-1]];if(c&&p&&p>0)r[L2[i]]=(c-p)/p;}return r;
+    })(),dec:1},
+    {label:'  CA Growth QoQ',data:(function(){
+      const r={}; const qa=DATA.quarterly.absolute||{}; const L2=Object.keys(qa.CA||{});
+      for(let i=1;i<L2.length;i++){const c=(qa.CA||{})[L2[i]],p=(qa.CA||{})[L2[i-1]];if(c&&p&&p>0)r[L2[i]]=(c-p)/p;}return r;
+    })(),dec:1},
+    {label:'  SA Growth QoQ',data:(function(){
+      const r={}; const qa=DATA.quarterly.absolute||{}; const L2=Object.keys(qa.SA||{});
+      for(let i=1;i<L2.length;i++){const c=(qa.SA||{})[L2[i]],p=(qa.SA||{})[L2[i-1]];if(c&&p&&p>0)r[L2[i]]=(c-p)/p;}return r;
+    })(),dec:1},
+  ], L, ACT_Q, MRG_Q_GROWTH);
+}
+
+// ============ SEGMENTS ============
+function renderSeg() {
+  const LM=DATA.loanMix, Lp=Object.keys(LM.abs.TotalAUM||LM.abs.Retail||{});
+  const cut = ACT_Q;
+
+  const absRows = [
+    {label:'Retail', data:LM.abs.Retail||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'  Mortgage', data:LM.abs.RetailMortgage||{}, fmtAbs:true},
+    {label:'  Vehicle', data:LM.abs.RetailVehicle||{}, fmtAbs:true},
+    {label:'  Personal', data:LM.abs.RetailPersonal||{}, fmtAbs:true},
+    {label:'  Credit Cards', data:LM.abs.RetailCreditCards||{}, fmtAbs:true},
+    {label:'  Other Retail', data:LM.abs.RetailOthers||{}, fmtAbs:true, cls:'row-separator'},
+    {label:'Rural', data:LM.abs.Rural||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'Business Banking', data:LM.abs.BusinessBanking||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'SME (legacy)', data:LM.abs.SME||{}, fmtAbs:true},
+    {label:'Domestic Corporate', data:LM.abs.DomesticCorp||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Total Domestic', data:LM.abs.TotalDomestic||{}, fmtAbs:true},
+    {label:'  less: BRDS/IBPC', data:LM.abs.IBPC_BRDS||{}, fmtAbs:true},
+    {label:'Domestic (net of BRDS)', data:LM.abs.DomesticNetIBPC||{}, fmtAbs:true},
+    {label:'Overseas', data:LM.abs.Overseas||{}, fmtAbs:true, cls:'row-separator'},
+    {label:'Total Advances', data:LM.abs.TotalAUM||{}, fmtAbs:true, cls:'row-highlight'},
+  ];
+  buildTable('tbl-loanmix-abs', absRows, Lp, cut, MRG_Q_SEG);
+
+  // YoY mirror of the absolute table: (Q) / (Q-4) - 1, starts populating from F1Q22
+  function yoyFromAbs(series) {
+    const out = {};
+    for (let i = 4; i < Lp.length; i++) {
+      const c = series[Lp[i]]; const p = series[Lp[i-4]];
+      if (c != null && p != null && p > 0) out[Lp[i]] = (c - p) / p;
+    }
+    return out;
+  }
+  const absYoyRows = absRows.map(r => ({
+    label: r.label,
+    data: yoyFromAbs(r.data || {}),
+    dec: 1,
+    cls: r.cls,
+  }));
+  buildTable('tbl-loanmix-abs-yoy', absYoyRows, Lp, cut, MRG_Q_SEG);
+
+  const pctRows = [
+    {label:'Retail', data:LM.pct.Retail||{}, dec:1, cls:'row-subtotal'},
+    {label:'Rural', data:LM.pct.Rural||{}, dec:1},
+    {label:'Business Banking', data:LM.pct.BusinessBanking||{}, dec:1},
+    {label:'Domestic Corporate', data:LM.pct.DomesticCorp||{}, dec:1, cls:'row-subtotal'},
+  ];
+  buildTable('tbl-loanmix-pct', pctRows, Lp, cut, MRG_Q_SEG);
+
+  const topSegs = ['Retail','Rural','BusinessBanking','DomesticCorp'];
+  const topNames = ['Retail','Rural','Business Banking','Domestic Corporate'];
+  mkStacked('ch-loanmix-pct', Lp, topSegs.map((k,i)=>({
+    label:topNames[i], data:Lp.map(l=>LM.pct[k]&&LM.pct[k][l]!=null?LM.pct[k][l]*100:0),
+    backgroundColor:SC[i], borderWidth:0
+  })),{ar:2.5});
+
+  const yoyRows = [
+    {label:'Retail', data:LM.yoy.Retail||{}, dec:1, cls:'row-subtotal'},
+    {label:'Rural', data:LM.yoy.Rural||{}, dec:1},
+    {label:'Business Banking', data:LM.yoy.BusinessBanking||{}, dec:1},
+    {label:'Domestic Corporate', data:LM.yoy.DomesticCorp||{}, dec:1, cls:'row-separator'},
+    {label:'Total Gross (ex IBPC)', data:LM.yoy.TotalGross||{}, dec:1, cls:'row-highlight'},
+  ];
+  buildTable('tbl-loanmix-yoy', yoyRows, Lp, cut, MRG_Q_SEG);
+
+  const yoyChartSegs = ['Retail','Rural','BusinessBanking','DomesticCorp','TotalGross'];
+  const yoyChartNames = ['Retail','Rural','Business Banking','Domestic Corp','Total Gross'];
+  mkChart('ch-loanmix-yoy', Lp, yoyChartSegs.map((k,i)=>({
+    label:yoyChartNames[i], type:'line',
+    data:Lp.map(l=>{const v=LM.yoy[k]&&LM.yoy[k][l]; return v!=null?(v*100>200?null:v*100):null;}),
+    borderColor:SC[i], borderWidth:k==='TotalGross'?3:1.5,
+    borderDash:k==='TotalGross'?[5,3]:[], pointRadius:1, spanGaps:true,
+  })),{ar:2.5, yMax:60, yMin:-20});
+
+  const retailSubs = ['RetailMortgage','RetailVehicle','RetailPersonal','RetailCreditCards','RetailOthers'];
+  const retailNames = ['Mortgage','Vehicle','Personal','Credit Cards','Others'];
+  const retailPct = {};
+  retailSubs.forEach(k => {
+    retailPct[k] = {};
+    Lp.forEach(l => {
+      const seg = LM.abs[k] && LM.abs[k][l];
+      const tot = LM.abs.Retail && LM.abs.Retail[l];
+      if (seg != null && tot != null && tot > 0) retailPct[k][l] = seg / tot;
+    });
+  });
+
+  buildTable('tbl-retail-comp', retailSubs.map((k,i)=>({
+    label:retailNames[i], data:retailPct[k], dec:1
+  })), Lp, cut, MRG_Q_SEG);
+
+  mkStacked('ch-retail-comp', Lp, retailSubs.map((k,i)=>({
+    label:retailNames[i], data:Lp.map(l=>retailPct[k][l]!=null?retailPct[k][l]*100:0),
+    backgroundColor:SC[i], borderWidth:0
+  })),{ar:2.5});
+}
+
+// ============ DATA TAB ============
+function onScenarioChange(val) {
+  const sel = val || document.getElementById('scenario-select')?.value || 'base';
+  const sc = DATA.scenarioData?.[sel];
+  if (!sc) return;
+
+  // Overwrite forecast periods in annual metrics and absolute
+  const fys = Object.keys(sc.metrics?.RoAE || {});
+  if (!fys.length) return;
+
+  // Swap metrics
+  for (const [key, fcastData] of Object.entries(sc.metrics || {})) {
+    if (DATA.annual.metrics[key]) {
+      for (const fy of fys) {
+        if (fcastData[fy] != null) DATA.annual.metrics[key][fy] = fcastData[fy];
+      }
+    }
+  }
+  // Swap absolute
+  for (const [key, fcastData] of Object.entries(sc.absolute || {})) {
+    if (DATA.annual.absolute && DATA.annual.absolute[key]) {
+      for (const fy of fys) {
+        if (fcastData[fy] != null) DATA.annual.absolute[key][fy] = fcastData[fy];
+      }
+    }
+  }
+  // Swap segment growth
+  for (const [key, fcastData] of Object.entries(sc.segGrowth || {})) {
+    if (DATA.annual.segGrowth && DATA.annual.segGrowth[key]) {
+      for (const fy of fys) {
+        if (fcastData[fy] != null) DATA.annual.segGrowth[key][fy] = fcastData[fy];
+      }
+    }
+  }
+  // Swap P&L
+  for (const [key, fcastData] of Object.entries(sc.pl || {})) {
+    if (DATA.annual.pl && DATA.annual.pl[key]) {
+      for (const fy of fys) {
+        if (fcastData[fy] != null) DATA.annual.pl[key][fy] = fcastData[fy];
+      }
+    }
+  }
+
+  // Re-render annual view and data tab
+  renderA();
+  renderData();
+    // Sync both dropdowns and color cue
+  const clr = sel === 'upside' ? '#16a34a' : sel === 'downside' ? '#dc2626' : 'var(--border)';
+  ['scenario-select','scenario-select-annual'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.value = sel; el.style.borderColor = clr; }
+  });
+}
+
+// Helper: build a simple CAGR summary table via DOM
+function buildCagrTable(containerId, headers, rows) {
+  const container = document.getElementById(containerId);
+  container.textContent = '';
+  const table = document.createElement('table');
+  table.className = 'dupont-table';
+  const thead = document.createElement('thead');
+  const hr = document.createElement('tr');
+  const emptyTh = document.createElement('th');
+  hr.appendChild(emptyTh);
+  headers.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h.label;
+    if (h.cls) th.className = h.cls;
+    hr.appendChild(th);
+  });
+  thead.appendChild(hr);
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td');
+    td0.textContent = r.label;
+    tr.appendChild(td0);
+    r.values.forEach((v, i) => {
+      const td = document.createElement('td');
+      td.textContent = v != null ? (v * 100).toFixed(1) + '%' : '-';
+      if (headers[i] && headers[i].cls) td.className = headers[i].cls;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  container.appendChild(table);
+}
+
+// ============ DATA TAB ============
+function computeYoY(data, labels) {
+  const result = {};
+  for (let i = 1; i < labels.length; i++) {
+    const curr = data[labels[i]], prev = data[labels[i-1]];
+    if (curr != null && prev != null && prev !== 0) result[labels[i]] = (curr - prev) / prev;
+  }
+  return result;
+}
+
+function renderData() {
+  const AA = DATA.annual.absolute || {};
+  const QA = DATA.quarterly.absolute || {};
+  const PL = DATA.annual.pl || {};
+  const PLQ = DATA.quarterly.pl || {};
+  const aLabels = Object.keys(AA.NetAdvances || AA.Deposits || {});
+  const qLabels = Object.keys(QA.NetAdvances || QA.Deposits || {});
+
+  // ---- ANNUAL P&L ----
+  const plRows = [
+    {label:'Interest Income', data:PL.IntIncome||{}, fmtAbs:true},
+    {label:'Interest Paid', data:PL.IntPaid||{}, fmtAbs:true},
+    {label:'Net Interest Income', data:PL.NII||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Non-Interest Income', data:PL.NonIntIncome||{}, fmtAbs:true},
+    {label:'Operating Revenue', data:PL.OpRevenue||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Operating Expenses', data:PL.Opex||{}, fmtAbs:true},
+    {label:'PPOP', data:PL.PPOP||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Provisions', data:PL.Provisions||{}, fmtAbs:true},
+    {label:'PBT', data:PL.PBT||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'Tax', data:PL.Tax||{}, fmtAbs:true},
+    {label:'PAT', data:PL.PAT||{}, fmtAbs:true, cls:'row-highlight row-separator'},
+    {label:'  PAT Growth YoY', data:computeYoY(PL.PAT||{}, aLabels), dec:1},
+    {label:'EPS (INR)', data:AA.EPS||{}, fmtNum:true, cls:'row-subtotal'},
+    {label:'  EPS Growth YoY', data:computeYoY(AA.EPS||{}, aLabels), dec:1},
+    {label:'BVPS (INR)', data:AA.BVPS||{}, fmtNum:true, cls:'row-subtotal'},
+    {label:'  BVPS Growth YoY', data:computeYoY(AA.BVPS||{}, aLabels), dec:1},
+  ];
+  buildTable('tbl-pl-annual', plRows, aLabels, ACT_A, MRG_A);
+
+  // ---- ANNUAL BS ----
+  const bsRows = [
+    {label:'Net Loans', data:AA.NetAdvances||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'Cash & Bank Balance', data:AA.Cash||{}, fmtAbs:true},
+    {label:'Investments', data:AA.Investments||{}, fmtAbs:true},
+    {label:'Total Assets', data:AA.TotalAssets||{}, fmtAbs:true, cls:'row-highlight row-separator'},
+    {label:'Deposits', data:AA.Deposits||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'  Demand / CA', data:AA.Demand||{}, fmtAbs:true},
+    {label:'  Savings / SA', data:AA.Savings||{}, fmtAbs:true},
+    {label:'  CASA', data:AA.CASA||{}, fmtAbs:true},
+    {label:'  Term Deposits', data:AA.Term||{}, fmtAbs:true, cls:'row-separator'},
+    {label:'Borrowings', data:AA.Borrowings||{}, fmtAbs:true},
+    {label:'Total Liabilities', data:AA.TotalLiabilities||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Equity', data:AA.Equity||{}, fmtAbs:true, cls:'row-highlight'},
+  ];
+  buildTable('tbl-bs-annual', bsRows, aLabels, ACT_A, MRG_A);
+
+  // ---- CAGR Summary ----
+  function cagrCalc(d, from, to) {
+    const v1=d[from], v2=d[to];
+    if (!v1||!v2||v1<=0||v2<=0) return null;
+    const y1=parseInt(from.replace('FY','')), y2=parseInt(to.replace('FY',''));
+    if (y2<=y1) return null;
+    return Math.pow(v2/v1, 1/(y2-y1)) - 1;
+  }
+  const cagrItems = [
+    {label:'Net Advances', key:'NetAdvances', src:'abs'}, {label:'Deposits', key:'Deposits', src:'abs'},
+    {label:'CASA', key:'CASA', src:'abs'}, {label:'Total Assets', key:'TotalAssets', src:'abs'},
+    {label:'Equity', key:'Equity', src:'abs'},
+    {label:'NII', key:'NII', src:'pl'}, {label:'PPOP', key:'PPOP', src:'pl'},
+    {label:'PAT', key:'PAT', src:'pl'},
+    {label:'EPS', key:'EPS', src:'abs'}, {label:'BVPS', key:'BVPS', src:'abs'},
+  ];
+  const cagrHeaders = [{label:'Last 10yr'}, {label:'Last 5yr'}, {label:'Next 5yr', cls:'est'}];
+  const cagrRows = cagrItems.map(item => {
+    const d = item.src === 'pl' ? (PL[item.key]||{}) : (AA[item.key]||{});
+    return {label: item.label, values: [cagrCalc(d,'FY16','FY26'), cagrCalc(d,'FY21','FY26'), cagrCalc(d,'FY26','FY30')]};
+  });
+  buildCagrTable('tbl-cagr-summary', cagrHeaders, cagrRows);
+
+  // ---- QUARTERLY P&L ----
+  const plqRows = [
+    {label:'Interest Income', data:PLQ.IntIncome||{}, fmtAbs:true},
+    {label:'Interest Paid', data:PLQ.IntPaid||{}, fmtAbs:true},
+    {label:'Net Interest Income', data:PLQ.NII||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Non-Interest Income', data:PLQ.NonIntIncome||{}, fmtAbs:true},
+    {label:'Operating Revenue', data:PLQ.OpRevenue||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Operating Expenses', data:PLQ.Opex||{}, fmtAbs:true},
+    {label:'PPOP', data:PLQ.PPOP||{}, fmtAbs:true, cls:'row-subtotal row-separator'},
+    {label:'Provisions', data:PLQ.Provisions||{}, fmtAbs:true},
+    {label:'PBT', data:PLQ.PBT||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'PAT', data:PLQ.PAT||{}, fmtAbs:true, cls:'row-highlight'},
+  ];
+  buildTable('tbl-pl-quarterly', plqRows, qLabels, ACT_Q, MRG_Q_GROWTH);
+
+  // ---- QUARTERLY BS ----
+  const bsqRows = [
+    {label:'Net Loans', data:QA.NetAdvances||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'Cash', data:QA.Cash||{}, fmtAbs:true},
+    {label:'Investments', data:QA.Investments||{}, fmtAbs:true},
+    {label:'Total Assets', data:QA.TotalAssets||{}, fmtAbs:true, cls:'row-highlight row-separator'},
+    {label:'Deposits', data:QA.Deposits||{}, fmtAbs:true, cls:'row-subtotal'},
+    {label:'  CA', data:QA.CA||{}, fmtAbs:true},
+    {label:'  SA', data:QA.SA||{}, fmtAbs:true},
+    {label:'  CASA', data:QA.CASA||{}, fmtAbs:true},
+    {label:'  Term', data:QA.Term||{}, fmtAbs:true, cls:'row-separator'},
+    {label:'Borrowings', data:QA.Borrowings||{}, fmtAbs:true, cls:'row-separator'},
+    {label:'Equity', data:QA.Equity||{}, fmtAbs:true, cls:'row-highlight'},
+  ];
+  buildTable('tbl-bs-quarterly', bsqRows, qLabels, ACT_Q, MRG_Q_GROWTH);
+}
+
+// Init
+renderA();
+renderQ();
+</script>
+</body>
+</html>

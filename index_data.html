@@ -207,7 +207,7 @@ body { font-family: 'Segoe UI', -apple-system, sans-serif; background:var(--bg);
     <div class="section"><div class="section-title">Annual Balance Sheet (INR Mn)</div>
       <div style="display:flex;gap:16px;align-items:flex-start;">
         <div class="card" style="flex:1;min-width:0;"><div class="dupont-table-wrap" id="tbl-bs-annual"></div></div>
-        <div class="card" style="flex:0 0 auto;min-width:220px;"><div class="card-title">CAGR Summary (Base: FY25)</div><div class="dupont-table-wrap" id="tbl-cagr-summary"></div></div>
+        <div class="card" style="flex:0 0 auto;min-width:220px;"><div class="card-title">CAGR Summary (Base: FY26)</div><div class="dupont-table-wrap" id="tbl-cagr-summary"></div></div>
       </div>
     </div>
     <div class="section"><div class="section-title">Quarterly P&L (INR Mn)</div>
@@ -224,9 +224,9 @@ body { font-family: 'Segoe UI', -apple-system, sans-serif; background:var(--bg);
       <div class="card" style="padding:20px;line-height:1.7;">
         <h3 style="margin-bottom:8px;font-size:14px;color:var(--accent);">Data Sources</h3>
         <ul style="margin-left:20px;font-size:12px;">
-          <li><b>Model</b>: <code>20260421_ICICI Bank_Model.xlsm</code></li>
-          <li><b>ICICI Bank historicals (FY98-FY25 annual, through 3QFY26 quarterly)</b>: Company filings.</li>
-          <li><b>Forecast periods (FY26e-FY30e, 4QFY26e+)</b>: Analyst estimates from the model.</li>
+          <li><b>Model</b>: <code>20260423_ICICI Bank_Model.xlsm</code></li>
+          <li><b>ICICI Bank historicals (FY98-FY26 annual, through 4QFY26 quarterly)</b>: Company filings.</li>
+          <li><b>Forecast periods (FY27e-FY30e)</b>: Analyst estimates from the model.</li>
           <li><b>Scenario selector</b>: Grid!S2 in the model (1=Base, 2=Upside, 3=Downside). Currently set to 3 (Downside). To switch, change the selector in Excel, close the file, and re-run <code>rebuild.py</code>.</li>
         </ul>
 
@@ -260,7 +260,7 @@ body { font-family: 'Segoe UI', -apple-system, sans-serif; background:var(--bg);
 <script src="data_data.js"></script>
 <script>
 // ---- CONFIG ----
-const ACT_A = 'FY25', ACT_Q = '3Q26';
+const ACT_A = 'FY26', ACT_Q = '4Q26';
 const MRG_A = []; // ICICI: no merger
 const MRG_Q_DUPONT = []; // ICICI: no merger
 const MRG_Q_GROWTH = []; // ICICI: no merger
@@ -283,9 +283,9 @@ Chart.defaults.plugins.datalabels = {display:false};
 const CI = {}; // chart instances
 
 function isEst(l, cut) {
-  if (cut === ACT_A) return parseInt(l.replace('FY','')) > 25;
+  if (cut === ACT_A) return parseInt(l.replace('FY','')) > 26;
   const yr=parseInt(l.slice(-2)), qn=parseInt(l[0]);
-  return yr>26||(yr===26&&qn>3);
+  return yr>26;
 }
 function bg(labels,cut,bc,ec) { return labels.map(l=>isEst(l,cut)?ec:bc); }
 function gv(m,keys) { return keys.map(k=>m[k]!=null?m[k]*100:null); }
@@ -779,7 +779,7 @@ function renderData() {
   const cagrHeaders = [{label:'Last 10yr'}, {label:'Last 5yr'}, {label:'Next 5yr', cls:'est'}];
   const cagrRows = cagrItems.map(item => {
     const d = item.src === 'pl' ? (PL[item.key]||{}) : (AA[item.key]||{});
-    return {label: item.label, values: [cagrCalc(d,'FY15','FY25'), cagrCalc(d,'FY20','FY25'), cagrCalc(d,'FY25','FY30')]};
+    return {label: item.label, values: [cagrCalc(d,'FY16','FY26'), cagrCalc(d,'FY21','FY26'), cagrCalc(d,'FY26','FY30')]};
   });
   buildCagrTable('tbl-cagr-summary', cagrHeaders, cagrRows);
 

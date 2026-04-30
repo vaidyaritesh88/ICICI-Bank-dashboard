@@ -27,15 +27,16 @@ Open [`index_data.html`](index_data.html) in any modern browser. The dashboard l
 
 | Scenario | RoAA | RoAE | PAT (INR mn) | Loan growth |
 |---|---|---|---|---|
-| Upside | 2.32% | 18.3% | 1,019,687 | 19.3% |
-| Base | 2.23% | 17.3% | 928,552 | 17.6% |
-| Downside | 1.96% | 15.1% | 778,105 | 16.2% |
+| Upside | 2.32% | 18.2% | 1,012,305 | 18.8% |
+| Base | 2.24% | 17.2% | 920,170 | 17.1% |
+| Downside | 1.95% | 15.1% | 774,486 | 15.7% |
 
-FY26 values are identical across scenarios — analyst judgement diverges only from FY27 onward.
+FY26 is now actual — scenarios diverge from FY27 onward.
 
 ## Source model
 
-Extracted from `20260421_ICICI Bank_Model.xlsm` (analyst financial model, not included in this repo).
+Extracted from `20260423_ICICI Bank_Model.xlsm` (analyst financial model, not included in this repo).
+4QFY26 and FY26 are now reported actuals.
 
 ## Notes on the data
 
